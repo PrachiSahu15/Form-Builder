@@ -11,15 +11,22 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 }
 
-export const isFirebaseConfigured = Object.values(firebaseConfig).every(Boolean)
+export const isFirebaseConfigured = typeof window !== 'undefined' && Object.values(firebaseConfig).every(Boolean)
+
+let app = undefined
+let db = undefined
+let auth = undefined
 
 if (typeof window !== 'undefined') {
   console.log('Firebase config loaded on client', { valid: isFirebaseConfigured })
+
   if (!isFirebaseConfigured) {
     console.warn('Firebase config is incomplete. Please set NEXT_PUBLIC_FIREBASE_* environment variables.')
+  } else {
+    app = !getApps().length ? initializeApp(firebaseConfig) : getApp()
+    db = getFirestore(app)
+    auth = getAuth(app)
   }
 }
 
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp()
-export const db = getFirestore(app)
-export const auth = getAuth(app)
+export { db, auth }

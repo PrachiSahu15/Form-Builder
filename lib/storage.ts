@@ -22,7 +22,11 @@ import {
 } from 'firebase/firestore'
 
 // Use localStorage only when Firebase is not configured.
-let useLocalStorage = !isFirebaseConfigured
+let useLocalStorage = typeof window === 'undefined' || !isFirebaseConfigured
+
+function getFirestoreDb() {
+  return db
+}
 
 // Helper to safely access localStorage (for auth only)
 function getStorage<T>(key: string, defaultValue: T): T {
@@ -71,12 +75,13 @@ function timestampToString(timestamp: Timestamp | any): string {
 
 // Forms CRUD - Now async with Firestore
 export async function getForms(): Promise<Form[]> {
-  if (useLocalStorage) {
+  const firestore = getFirestoreDb()
+  if (useLocalStorage || !firestore) {
     return getFormsFromStorage()
   }
 
   try {
-    const querySnapshot = await getDocs(collection(db, 'forms'))
+    const querySnapshot = await getDocs(collection(firestore, 'forms'))
     return querySnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data(),
@@ -90,7 +95,8 @@ export async function getForms(): Promise<Form[]> {
 }
 
 export async function getFormById(id: string): Promise<Form | undefined> {
-  if (useLocalStorage) {
+  const firestore = getFirestoreDb()
+  if (useLocalStorage || !firestore) {
     const forms = getFormsFromStorage()
     return forms.find(form => form.id === id)
   }
@@ -100,7 +106,7 @@ export async function getFormById(id: string): Promise<Form | undefined> {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 10000) // 10 second timeout
 
-    const docSnap = await getDoc(doc(db, 'forms', id))
+    const docSnap = await getDoc(doc(firestore, 'forms', id))
     clearTimeout(timeoutId)
 
     if (docSnap.exists()) {
@@ -121,7 +127,8 @@ export async function getFormById(id: string): Promise<Form | undefined> {
 }
 
 export async function saveForm(form: Form): Promise<void> {
-  if (useLocalStorage) {
+  const firestore = getFirestoreDb()
+  if (useLocalStorage || !firestore) {
     const forms = getFormsFromStorage()
     const existingIndex = forms.findIndex(f => f.id === form.id)
     if (existingIndex >= 0) {
@@ -161,7 +168,8 @@ export async function saveForm(form: Form): Promise<void> {
 }
 
 export async function deleteForm(id: string): Promise<void> {
-  if (useLocalStorage) {
+  const firestore = getFirestoreDb()
+  if (useLocalStorage || !firestore) {
     const forms = getFormsFromStorage().filter(f => f.id !== id)
     saveFormsToStorage(forms)
     const responses = getResponsesFromStorage().filter(r => r.formId !== id)
@@ -170,7 +178,7 @@ export async function deleteForm(id: string): Promise<void> {
   }
 
   try {
-    const batch = writeBatch(db)
+    const batch = writeBatch(firestore)
 
     // Delete form
     batch.delete(doc(db, 'forms', id))
@@ -195,12 +203,13 @@ export async function deleteForm(id: string): Promise<void> {
 
 // Responses CRUD - Now async with Firestore
 export async function getResponses(): Promise<FormResponse[]> {
-  if (useLocalStorage) {
+  const firestore = getFirestoreDb()
+  if (useLocalStorage || !firestore) {
     return getResponsesFromStorage()
   }
 
   try {
-    const querySnapshot = await getDocs(collection(db, 'responses'))
+    const querySnapshot = await getDocs(collection(firestore, 'responses'))
     return querySnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data(),
@@ -213,13 +222,14 @@ export async function getResponses(): Promise<FormResponse[]> {
 }
 
 export async function getResponsesByFormId(formId: string): Promise<FormResponse[]> {
-  if (useLocalStorage) {
+  const firestore = getFirestoreDb()
+  if (useLocalStorage || !firestore) {
     const responses = getResponsesFromStorage()
     return responses.filter(r => r.formId === formId)
   }
 
   try {
-    const querySnapshot = await getDocs(collection(db, 'responses'))
+    const querySnapshot = await getDocs(collection(firestore, 'responses'))
     return querySnapshot.docs
       .filter(doc => doc.data().formId === formId)
       .map(doc => ({
@@ -235,7 +245,8 @@ export async function getResponsesByFormId(formId: string): Promise<FormResponse
 }
 
 export async function saveResponse(response: FormResponse): Promise<void> {
-  if (useLocalStorage) {
+  const firestore = getFirestoreDb()
+  if (useLocalStorage || !firestore) {
     const responses = getResponsesFromStorage()
     const newResponse = { ...response, id: response.id || generateId(), submittedAt: new Date().toISOString() }
     responses.push(newResponse)
@@ -248,7 +259,7 @@ export async function saveResponse(response: FormResponse): Promise<void> {
       ...response,
       submittedAt: serverTimestamp()
     }
-    await addDoc(collection(db, 'responses'), responseData)
+    await addDoc(collection(firestore, 'responses'), responseData)
   } catch (error) {
     console.error('Error saving response:', error)
     const responses = getResponsesFromStorage()

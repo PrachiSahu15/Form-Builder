@@ -1,8 +1,6 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { auth } from './firebase'
-import { signInWithEmailAndPassword, onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import type { AdminUser } from './types'
 
 interface AuthContextType {
@@ -13,27 +11,6 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
-
-function mapFirebaseUser(user: User | null): AdminUser | null {
-  if (!user || !user.email) return null
-  return { email: user.email, isAuthenticated: true }
-}
-
-function getFirebaseErrorMessage(code: string) {
-  switch (code) {
-    case 'auth/user-not-found':
-    case 'auth/wrong-password':
-      return 'Invalid email or password'
-    case 'auth/invalid-email':
-      return 'Please enter a valid email address'
-    case 'auth/too-many-requests':
-      return 'Too many login attempts. Please try again later.'
-    case 'auth/configuration-not-found':
-      return 'Firebase authentication is not configured. Using demo mode.'
-    default:
-      return 'Login failed. Please try again.'
-  }
-}
 
 // Mock authentication for development
 const MOCK_USERS = [
@@ -64,7 +41,6 @@ function mockLogout() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [useMockAuth, setUseMockAuth] = useState(true) // Default to mock auth
 
   useEffect(() => {
     // Start with mock auth since Firebase is not configured
@@ -84,18 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = async () => {
-    if (useMockAuth) {
-      mockLogout()
-      setUser(null)
-      return
-    }
-
-    try {
-      await signOut(auth)
-      setUser(null)
-    } catch (error) {
-      console.error('Logout error:', error)
-    }
+    mockLogout()
+    setUser(null)
   }
 
   return (
